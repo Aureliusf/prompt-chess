@@ -13,7 +13,7 @@ const STATE_FILE = path.join(STATE_DIR, 'game-state.json');
 
 // Chess piece symbols (Unicode)
 const PIECES = {
-  w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♞', p: '♙' },
+  w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
   b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 };
 
