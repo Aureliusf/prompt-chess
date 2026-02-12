@@ -1,0 +1,185 @@
+# ♔ Prompt Chess
+
+> Play chess in your terminal while waiting for AI responses
+
+A terminal-based chess game designed to run while you're waiting for AI coding agents (like OpenCode/Crush, Claude Code, etc.) to process your prompts. Turn dead wait time into productive chess practice!
+
+![Prompt Chess Demo](demo.gif)
+
+## ✨ Features
+
+- **🎮 Two Game Modes**: Classic (no timer) and Blitz (timed games)
+- **🎨 Theme Matching**: Dark, light, and classic themes that match your terminal
+- **💾 Game Persistence**: Games are automatically saved and restored between sessions
+- **⌨️ Keyboard Controls**: Intuitive arrow key navigation
+- **⏱️ Blitz Timer**: Configurable time controls with turn-based countdown
+- **↩️ Move Undo**: Oops? Just press 'U' to undo
+- **🎯 Move Highlights**: See possible moves and last move at a glance
+
+## 📦 Installation
+
+### Global Install (Recommended)
+
+```bash
+# Clone or download this directory
+cd prompt-chess
+npm install
+npm link
+
+# Now you can run it from anywhere
+prompt-chess
+```
+
+### Local Run
+
+```bash
+cd prompt-chess
+npm install
+npm start
+```
+
+## 🎮 Usage
+
+```bash
+# Classic mode (default)
+prompt-chess
+
+# 5-minute blitz
+prompt-chess --mode blitz
+
+# 3-minute blitz
+prompt-chess -m blitz --time 3
+
+# Light theme
+prompt-chess --theme light
+
+# All options
+prompt-chess -m blitz -t dark -T 10
+```
+
+### Command Line Options
+
+| Option | Short | Description | Default |
+|--------|-------|-------------|---------|
+| `--mode` | `-m` | Game mode: `classic` or `blitz` | `classic` |
+| `--theme` | `-t` | Theme: `dark`, `light`, or `classic` | `dark` |
+| `--time` | `-T` | Blitz time in minutes | `5` |
+| `--help` | `-h` | Show help | - |
+
+### Keyboard Controls
+
+| Key | Action |
+|-----|--------|
+| `↑↓←→` | Move cursor |
+| `Enter` | Select piece / Make move |
+| `Escape` | Cancel selection |
+| `U` | Undo last move |
+| `N` | Start new game |
+| `Q` | Quit |
+
+## 🎯 Integration with AI Coding Agents
+
+### Crush / OpenCode Integration
+
+Since Crush is built on the Charm ecosystem and doesn't currently support UI plugins, the best integration approach is to use a **sidecar process** or **shell alias**:
+
+#### Option 1: Shell Function (Recommended)
+
+Add to your `.bashrc`, `.zshrc`, or `.fishrc`:
+
+```bash
+# Start chess when running crush
+crush-with-chess() {
+  # Open chess in a split tmux pane or new terminal
+  tmux split-window -h "prompt-chess"
+  crush "$@"
+}
+```
+
+#### Option 2: Manual Launch
+
+Simply open a second terminal/pane and run:
+
+```bash
+prompt-chess -m blitz -T 3
+```
+
+Then continue using Crush in your main terminal.
+
+#### Option 3: Wrapper Script
+
+Create a wrapper that launches both:
+
+```bash
+#!/bin/bash
+# save as ~/bin/ai-with-chess
+
+# Start chess in background terminal
+alacritty -e prompt-chess -m blitz -T 5 &
+
+# Run the AI agent
+crush "$@"
+```
+
+### VS Code / Other Editors
+
+For editors with integrated terminals:
+
+1. Open integrated terminal
+2. Split the terminal
+3. Run `prompt-chess` in one pane
+4. Work in the other
+
+## 🎨 Themes
+
+### Dark Theme
+Default terminal-friendly dark theme with subtle square colors.
+
+### Light Theme  
+Clean light theme with beige/cream squares.
+
+### Classic Theme
+Traditional black & white for that classic chess look.
+
+## 💾 Game Persistence
+
+Games are automatically saved to `~/.prompt-chess/game-state.json` after every move. If you quit and restart, your game will be restored!
+
+## 🏗️ Architecture
+
+```
+prompt-chess/
+├── index.js          # Main game logic (React + Ink)
+├── package.json      # Dependencies and metadata
+├── README.md         # This file
+└── demo.gif          # Demo animation (to be created)
+```
+
+### Tech Stack
+
+- **React**: UI components and state management
+- **Ink**: React-based terminal UI framework
+- **chess.js**: Chess engine (move validation, game state)
+- **Chalk**: Terminal colors and styling
+
+## 🚀 Future Enhancements
+
+- [ ] AI opponent (Stockfish integration)
+- [ ] PGN export/import
+- [ ] Opening book hints
+- [ ] Move history display
+- [ ] Multiple concurrent games
+- [ ] Network multiplayer
+- [ ] Better integration hooks (if Crush adds plugin API)
+
+## 🤝 Contributing
+
+This is a prototype built as part of the Prompt Chess todo. Feel free to extend and improve!
+
+## 📝 License
+
+MIT
+
+---
+
+*Built with 💅 by Paquita while waiting for AI prompts*
