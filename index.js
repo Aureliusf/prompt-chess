@@ -27,6 +27,7 @@ const THEMES = {
     selected: chalk.bgRgb(80, 80, 120),
     possibleMove: chalk.bgRgb(60, 80, 60),
     lastMove: chalk.bgRgb(80, 60, 60),
+    cursor: chalk.bgRgb(100, 100, 140),
     text: chalk.white,
     highlight: chalk.cyan
   },
@@ -38,6 +39,7 @@ const THEMES = {
     selected: chalk.bgRgb(180, 180, 220),
     possibleMove: chalk.bgRgb(160, 200, 160),
     lastMove: chalk.bgRgb(220, 180, 160),
+    cursor: chalk.bgRgb(200, 200, 240),
     text: chalk.black,
     highlight: chalk.blue
   },
@@ -49,6 +51,7 @@ const THEMES = {
     selected: chalk.bgBlue,
     possibleMove: chalk.bgGreen,
     lastMove: chalk.bgYellow,
+    cursor: chalk.bgMagenta,
     text: chalk.white,
     highlight: chalk.cyan
   }
@@ -221,17 +224,17 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
       return;
     }
 
-    // Arrow key movement
-    if (key.upArrow) {
+    // Arrow key and vim motion movement
+    if (key.upArrow || input === 'k') {
       setCursor(c => ({ ...c, row: Math.max(0, c.row - 1) }));
     }
-    if (key.downArrow) {
+    if (key.downArrow || input === 'j') {
       setCursor(c => ({ ...c, row: Math.min(7, c.row + 1) }));
     }
-    if (key.leftArrow) {
+    if (key.leftArrow || input === 'h') {
       setCursor(c => ({ ...c, col: Math.max(0, c.col - 1) }));
     }
-    if (key.rightArrow) {
+    if (key.rightArrow || input === 'l') {
       setCursor(c => ({ ...c, col: Math.min(7, c.col + 1) }));
     }
 
@@ -311,11 +314,13 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
         const isSelected = selected === square;
         const isPossibleMove = possibleMoves.includes(square);
         const isLastMove = lastMove && (lastMove.from === square || lastMove.to === square);
+        const isCursor = cursor.row === row && cursor.col === col;
         
         let bgStyle = isLight ? theme.lightSquarePiece : theme.darkSquarePiece;
         if (isSelected) bgStyle = theme.selected;
         else if (isPossibleMove) bgStyle = theme.possibleMove;
         else if (isLastMove) bgStyle = theme.lastMove;
+        else if (isCursor) bgStyle = theme.cursor;
         
         const pieceChar = piece ? PIECES[piece.color][piece.type] : ' ';
         const display = bgStyle(`  ${pieceChar}  `);
@@ -411,7 +416,7 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
   // Help
   elements.push(
     createElement(Box, { key: 'help', marginTop: 1, flexDirection: 'column' },
-      createElement(Text, { dimColor: true }, 'Controls: ↑↓←→ move cursor | Enter select/move | U undo | N new | Q quit'),
+      createElement(Text, { dimColor: true }, 'Controls: ↑↓←→ or hjkl move cursor | Enter select/move | U undo | N new | Q quit'),
       createElement(Text, { dimColor: true }, `Cursor: ${getSquare(cursor.row, cursor.col)} | Selected: ${selected || '-'}`)
     )
   );
@@ -451,12 +456,12 @@ Options:
   -h, --help                   Show this help
 
 Controls:
-  Arrow keys    Move cursor
-  Enter         Select piece / Make move
-  Escape        Cancel selection
-  U             Undo last move
-  N             New game
-  Q             Quit
+  Arrow keys / hjkl   Move cursor
+  Enter               Select piece / Make move
+  Escape              Cancel selection
+  U                   Undo last move
+  N                   New game
+  Q                   Quit
 
 Examples:
   prompt-chess                    # Classic mode, dark theme
