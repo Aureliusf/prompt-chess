@@ -11,10 +11,10 @@ import chalk from 'chalk';
 const STATE_DIR = path.join(os.homedir(), '.prompt-chess');
 const STATE_FILE = path.join(STATE_DIR, 'game-state.json');
 
-// Chess piece symbols (letters for consistent width)
+// Chess piece symbols (Unicode)
 const PIECES = {
-  w: { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: 'P' },
-  b: { k: 'k', q: 'q', r: 'r', b: 'b', n: 'n', p: 'p' }
+  w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+  b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
 };
 
 // Theme definitions
@@ -323,12 +323,17 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
         else if (isCursor) bgStyle = theme.cursor;
         
         const pieceChar = piece ? PIECES[piece.color][piece.type] : ' ';
-        const squareContent = ` ${pieceChar} `;
-        const display = bgStyle(squareContent);
+        const display = bgStyle(` ${pieceChar} `);
         
         rowSquares.push(
           createElement(Text, { key: square }, display)
         );
+        // Add spacing between squares
+        if (col < 7) {
+          rowSquares.push(
+            createElement(Text, { key: `${square}-gap` }, ' ')
+          );
+        }
       }
       rows.push(
         createElement(Box, { key: row, flexDirection: 'row' },
@@ -387,10 +392,11 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
     createElement(Box, { key: 'board', flexDirection: 'column', borderStyle: 'single', padding: 1 },
       ...renderBoard(),
       createElement(Box, { flexDirection: 'row' },
-        createElement(Text, null, theme.text('   ')),
-        ...['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(f =>
-          createElement(Text, { key: f }, theme.text(`  ${f}  `))
-        )
+        createElement(Text, null, theme.text('  ')),
+        ...['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((f, idx) => [
+          createElement(Text, { key: f }, theme.text(` ${f} `)),
+          idx < 7 ? createElement(Text, { key: `${f}-gap` }, ' ') : null
+        ]).flat().filter(Boolean)
       )
     )
   );
