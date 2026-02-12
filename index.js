@@ -11,10 +11,10 @@ import chalk from 'chalk';
 const STATE_DIR = path.join(os.homedir(), '.prompt-chess');
 const STATE_FILE = path.join(STATE_DIR, 'game-state.json');
 
-// Chess piece symbols (Unicode)
+// Chess piece symbols (letters for consistent width)
 const PIECES = {
-  w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
-  b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
+  w: { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: 'P' },
+  b: { k: 'k', q: 'q', r: 'r', b: 'b', n: 'n', p: 'p' }
 };
 
 // Theme definitions
@@ -323,7 +323,8 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
         else if (isCursor) bgStyle = theme.cursor;
         
         const pieceChar = piece ? PIECES[piece.color][piece.type] : ' ';
-        const display = bgStyle(`  ${pieceChar}  `);
+        const squareContent = ` ${pieceChar} `;
+        const display = bgStyle(squareContent);
         
         rowSquares.push(
           createElement(Text, { key: square }, display)
@@ -331,7 +332,7 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
       }
       rows.push(
         createElement(Box, { key: row, flexDirection: 'row' },
-          createElement(Text, null, theme.text(` ${8 - row} `)),
+          createElement(Text, { width: 3 }, theme.text(`${8 - row} `)),
           ...rowSquares
         )
       );
