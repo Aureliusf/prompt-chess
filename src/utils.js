@@ -3,11 +3,9 @@ import path from 'path';
 import os from 'os';
 import { PIECES } from './settings.js';
 
-// Game state file
 const STATE_DIR = path.join(os.homedir(), '.prompt-chess');
 const STATE_FILE = path.join(STATE_DIR, 'game-state.json');
 
-// Save game state (async to avoid blocking)
 export async function saveGameState(state) {
   try {
     if (!fs.existsSync(STATE_DIR)) {
@@ -30,7 +28,6 @@ export function saveGameStateSync(state) {
   }
 }
 
-// Load game state
 export function loadGameState() {
   try {
     if (fs.existsSync(STATE_FILE)) {
@@ -42,7 +39,6 @@ export function loadGameState() {
   return null;
 }
 
-// Format time for display
 export function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -59,7 +55,6 @@ export function buildPieceArt(piece) {
   ];
 }
 
-// Get square notation from row/col with bounds checking
 export function getSquare(row, col) {
   if (row < 0 || row > 7 || col < 0 || col > 7) {
     throw new Error(`Invalid board coordinates: row=${row}, col=${col}`);

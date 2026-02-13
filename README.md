@@ -8,16 +8,15 @@ A terminal-based chess game designed to run while you're waiting for AI coding a
 
 ## ✨ Features
 
-- **🎮 Two Game Modes**: Classic (no timer) and Blitz (timed games)
-- **🤖 Built-in AI Opponent**: Play as White against an approximately 1000 Elo engine
-- **🎨 Theme Matching**: Dark, light, and classic themes that match your terminal
-- **💾 Game Persistence**: Games are automatically saved and restored between sessions
-- **⌨️ Keyboard Controls**: Intuitive arrow key navigation
-- **⏱️ Blitz Timer**: Configurable time controls with turn-based countdown
-- **↩️ Move Undo**: Oops? Just press 'U' to undo
-- **🎯 Move Highlights**: See possible moves and last move at a glance
+- **Two Game Modes**: Classic (no timer) and Blitz (timed games)
+- **Built-in AI Opponent**: Play as White against an approximately 1000 Elo engine
+- **Theme Matching**: Dark, light, and classic themes that match your terminal
+- **Game Persistence**: Games are automatically saved and restored between sessions
+- **Vim Motions**: Intuitive arrow key navigation
+- **Blitz Timer**: Configurable time controls with turn-based countdown
+- **Move Undo**: Oops? Just press 'U' to undo
 
-## 📦 Installation
+## Installation
 
 ### Reproducible Setup (Recommended)
 
@@ -39,6 +38,15 @@ The setup wizard supports:
 - `--yes` (accept defaults)
 - `--scope repo|global` (plugin config scope)
 
+Optional alias (so `opencode` always uses the wrapper from this repo):
+
+```bash
+# zsh/bash
+alias opencode='/path/to/prompt-chess/bin/opencode-with-chess'
+```
+
+Add the alias to your `~/.zshrc` or `~/.bashrc` if you want it to persist.
+
 ### Local Run
 
 ```bash
@@ -47,7 +55,7 @@ npm install
 npm start
 ```
 
-## 🎮 Usage
+## Usage
 
 ```bash
 # Classic mode (default)
@@ -94,7 +102,7 @@ prompt-chess --overlay
 | `N` | Start new game |
 | `Q` | Quit |
 
-## 🎯 Integration with AI Coding Agents
+## Integration with AI Coding Agents
 
 ### OpenCode Integration (Ghostty + tmux Popup)
 
@@ -220,11 +228,11 @@ Clean light theme with beige/cream squares.
 ### Classic Theme
 Traditional black & white for that classic chess look.
 
-## 💾 Game Persistence
+## Game Persistence
 
 Games are automatically saved to `~/.prompt-chess/game-state.json` after every move. If you quit and restart, your game will be restored!
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 prompt-chess/
@@ -246,7 +254,7 @@ prompt-chess/
 - **chess.js**: Chess engine (move validation, game state)
 - **Chalk**: Terminal colors and styling
 
-## 🚀 Future Enhancements
+## Future Enhancements
 
 - [ ] Strong AI levels (Stockfish integration)
 - [ ] PGN export/import
@@ -256,14 +264,6 @@ prompt-chess/
 - [ ] Network multiplayer
 - [ ] Better integration hooks (if Crush adds plugin API)
 
-## 🤝 Contributing
-
-This is a prototype built as part of the Prompt Chess todo. Feel free to extend and improve!
-
-## 📝 License
+## License
 
 MIT
-
----
-
-*Built with 💅 by Paquita while waiting for AI prompts*

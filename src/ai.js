@@ -66,7 +66,6 @@ export function chooseAIMove(game, aiColor = 'b') {
   const legalMoves = game.moves({ verbose: true });
   if (legalMoves.length === 0) return null;
 
-  // Occasional randomness for casual play (5% chance)
   if (Math.random() < 0.05) {
     return legalMoves[Math.floor(Math.random() * legalMoves.length)];
   }
@@ -76,7 +75,6 @@ export function chooseAIMove(game, aiColor = 'b') {
     game.move(move);
     const base = minimax(game, 2, -Infinity, Infinity, !isMaximizing, aiColor);
     game.undo();
-    // Small noise to avoid deterministic play (+/- 10, less than pawn value)
     const noise = Math.floor((Math.random() * 21) - 10);
     return { move, score: base + noise };
   });

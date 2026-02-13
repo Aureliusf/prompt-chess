@@ -3,7 +3,6 @@ import React, { createElement } from 'react';
 import { render } from 'ink';
 import ChessGame from './src/components/ChessGame.js';
 
-// Parse command line arguments
 const args = process.argv.slice(2);
 let mode = 'classic';
 let theme = 'dark';
@@ -77,5 +76,4 @@ if (overlayPreset) {
   if (!opponentSet) opponent = 'ai';
 }
 
-// Render the app
 render(createElement(ChessGame, { mode, themeName: theme, timeMinutes, opponent }));

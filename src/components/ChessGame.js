@@ -350,7 +350,7 @@ export default function ChessGame({ mode = 'classic', themeName = 'dark', timeMi
   elements.push(
     createElement(Box, { key: 'header', marginBottom: 1 },
       createElement(Text, { bold: true, color: 'cyan' },
-        `♔ Prompt Chess ${mode === 'blitz' ? `- Blitz (${timeMinutes}min)` : '- Classic'}`
+        `Prompt Chess ${mode === 'blitz' ? `- Blitz (${timeMinutes}min)` : '- Classic'}`
       )
     )
   );
@@ -406,7 +406,7 @@ export default function ChessGame({ mode = 'classic', themeName = 'dark', timeMi
     elements.push(
       createElement(Box, { key: 'gameover', flexDirection: 'column', marginTop: 1, borderStyle: 'double', padding: 1 },
         createElement(Text, { bold: true, color: 'green' },
-          `🎉 Game Over! ${winner === 'draw' ? 'Draw!' : `${winner === 'w' ? 'White' : 'Black'} wins!`}`
+          `Game Over! ${winner === 'draw' ? 'Draw!' : `${winner === 'w' ? 'White' : 'Black'} wins!`}`
         ),
         createElement(Text, null, 'Press Enter for new game, Q to quit')
       )

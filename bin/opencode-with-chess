@@ -5,4 +5,4 @@ export PROMPT_CHESS_OVERLAY_CMD='/Users/aure/projects/prompt-chess/bin/prompt-ch
 export PROMPT_CHESS_CMD='/Users/aure/projects/prompt-chess/index.js'
 export PROMPT_CHESS_CONFIG_PATH='/Users/aure/.config/prompt-chess-opencode/config.json'
 
-exec '/nix/store/bpwjhnx28m1i7i68majhqh2dcig4li02-opencode-1.1.53/bin/opencode' "$@"
+exec '/run/current-system/sw/bin/opencode' "$@"
