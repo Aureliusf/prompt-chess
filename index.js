@@ -39,7 +39,7 @@ Options:
   -t, --theme <dark|light|classic>  Theme (default: dark)
   -T, --time <minutes>         Blitz time in minutes (default: 5)
   -o, --opponent <ai|human>    Opponent type (default: ai)
-      --overlay                Overlay preset for short waits (blitz 3m vs AI)
+      --overlay                Overlay preset for short waits (blitz 1m vs AI)
   -h, --help                   Show this help
 
 Controls:
@@ -72,7 +72,7 @@ Examples:
 
 if (overlayPreset) {
   if (!modeSet) mode = 'blitz';
-  if (!timeSet) timeMinutes = 3;
+  if (!timeSet) timeMinutes = 1;
   if (!opponentSet) opponent = 'ai';
 }
 

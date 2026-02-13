@@ -88,7 +88,7 @@ prompt-chess --overlay
 | `--theme` | `-t` | Theme: `dark`, `light`, or `classic` | `dark` |
 | `--time` | `-T` | Blitz time in minutes | `5` |
 | `--opponent` | `-o` | Opponent: `ai` or `human` | `ai` |
-| `--overlay` | - | Overlay preset (`blitz`, `3 min`, AI) | `off` |
+| `--overlay` | - | Overlay preset (`blitz`, `1 min`, AI) | `off` |
 | `--help` | `-h` | Show help | - |
 
 ### Keyboard Controls
