@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import readline from 'readline/promises';
+import { spawnSync } from 'child_process';
+import { fileURLToPath } from 'url';
+import { getConfigRoot, getCacheRoot, getPromptChessConfigPath, resolveWritableDir } from '../tooling/platform-paths.js';
+import { resolveBinaryPath, mergePluginEntry, buildInstallHints, backupFileIfExists } from '../tooling/setup-helpers.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const repoRoot = path.resolve(__dirname, '..');
+const pluginEntryRepo = './opencode-plugin-prompt-chess-overlay/src/index.js';
+const pluginEntryAbs = path.join(repoRoot, 'opencode-plugin-prompt-chess-overlay', 'src', 'index.js');
+const repoOpencodeConfigPath = path.join(repoRoot, 'opencode.json');
+
+function shellEscape(value) {
+  return `'${String(value).replace(/'/g, `'"'"'`)}'`;
+}
+
+function pathLookup(name) {
+  const res = spawnSync('sh', ['-lc', `command -v ${shellEscape(name)}`], { encoding: 'utf8' });
+  if (res.status !== 0) return null;
+  const found = res.stdout.trim();
+  return found ? found : null;
+}
+
+function runVersion(commandPath, args = ['--version']) {
+  if (!commandPath) return null;
+  const res = spawnSync(commandPath, args, { encoding: 'utf8' });
+  if (res.status !== 0) return null;
+  return (res.stdout || res.stderr || '').trim() || null;
+}
+
+function parseArgs(argv) {
+  const result = { check: false, yes: false, scope: null };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--check') result.check = true;
+    else if (arg === '--yes') result.yes = true;
+    else if (arg === '--scope') {
+      const next = argv[i + 1];
+      if (next === 'repo' || next === 'global') {
+        result.scope = next;
+        i++;
+      }
+    }
+  }
+  return result;
+}
+
+function readJson(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function writeExecutable(filePath, content) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content, { mode: 0o755 });
+  fs.chmodSync(filePath, 0o755);
+}
+
+function detectNix(tools) {
+  return Boolean(
+    process.env.IN_NIX_SHELL ||
+      pathLookup('nix') ||
+      Object.values(tools).some((toolPath) => toolPath && toolPath.includes('/nix/store'))
+  );
+}
+
+function printToolStatus(name, toolPath, version) {
+  if (toolPath) {
+    console.log(`- ${name}: ${toolPath}${version ? ` (${version})` : ''}`);
+  } else {
+    console.log(`- ${name}: MISSING`);
+  }
+}
+
+async function promptYesNo(rl, question, defaultValue = false) {
+  const suffix = defaultValue ? ' [Y/n] ' : ' [y/N] ';
+  const answer = (await rl.question(`${question}${suffix}`)).trim().toLowerCase();
+  if (!answer) return defaultValue;
+  return answer === 'y' || answer === 'yes';
+}
+
+async function chooseScope(rl) {
+  console.log('\nChoose scope:');
+  console.log('1) repo   - only this repository');
+  console.log('2) global - add plugin to user-level OpenCode config');
+  const answer = (await rl.question('Select 1 or 2 [1]: ')).trim();
+  if (answer === '2') return 'global';
+  return 'repo';
+}
+
+function makeWrapperContent({ overlayCmd, promptChessCmd, opencodeBin, promptChessConfigPath }) {
+  return `#!/usr/bin/env bash
+set -euo pipefail
+
+export PROMPT_CHESS_OVERLAY_CMD=${shellEscape(overlayCmd)}
+export PROMPT_CHESS_CMD=${shellEscape(promptChessCmd)}
+export PROMPT_CHESS_CONFIG_PATH=${shellEscape(promptChessConfigPath)}
+
+exec ${shellEscape(opencodeBin || 'opencode')} "$@"
+`;
+}
+
+function ensureRepoOpencodeConfig() {
+  const parsed = readJson(repoOpencodeConfigPath) || {};
+  const merged = mergePluginEntry(parsed, pluginEntryRepo);
+  if (!merged.$schema) {
+    merged.$schema = 'https://opencode.ai/config.json';
+  }
+  return { path: repoOpencodeConfigPath, value: merged };
+}
+
+function ensureGlobalOpencodeConfig(configRoot) {
+  const globalDir = resolveWritableDir(path.join(configRoot, 'opencode'), 'opencode-config');
+  const globalConfigPath = path.join(globalDir, 'opencode.json');
+  const parsed = readJson(globalConfigPath) || {};
+  const merged = mergePluginEntry(parsed, pluginEntryAbs);
+  if (!merged.$schema) {
+    merged.$schema = 'https://opencode.ai/config.json';
+  }
+  return { path: globalConfigPath, value: merged };
+}
+
+function ensureOverlayConfig(configPath) {
+  const current = readJson(configPath) || {};
+  return {
+    path: configPath,
+    value: {
+      enabledByDefault: current.enabledByDefault !== false,
+      repoAllowlist: Array.isArray(current.repoAllowlist) ? current.repoAllowlist : [],
+      repoDenylist: Array.isArray(current.repoDenylist) ? current.repoDenylist : []
+    }
+  };
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const platform = process.platform;
+  const arch = process.arch;
+  const home = process.env.HOME || os.homedir();
+
+  if (!['linux', 'darwin'].includes(platform)) {
+    console.log(`Platform ${platform} is not supported yet. This setup currently supports macOS and Linux.`);
+    process.exit(0);
+  }
+
+  const tools = {
+    node: resolveBinaryPath('node', { pathLookup }),
+    tmux: resolveBinaryPath('tmux', { pathLookup }),
+    opencode: resolveBinaryPath('opencode', { pathLookup }),
+    promptChessOverlay: resolveBinaryPath('prompt-chess-overlay', {
+      envVar: 'PROMPT_CHESS_OVERLAY_CMD',
+      pathLookup,
+      repoCandidates: [path.join(repoRoot, 'bin', 'prompt-chess-overlay')]
+    }),
+    promptChess: resolveBinaryPath('prompt-chess', {
+      envVar: 'PROMPT_CHESS_CMD',
+      pathLookup,
+      repoCandidates: [path.join(repoRoot, 'index.js')]
+    })
+  };
+
+  const versions = {
+    node: runVersion(tools.node, ['--version']),
+    tmux: runVersion(tools.tmux, ['-V']),
+    opencode: runVersion(tools.opencode, ['--version'])
+  };
+
+  const isNix = detectNix({ node: tools.node, tmux: tools.tmux, opencode: tools.opencode });
+  const configRoot = getConfigRoot();
+  const cacheRoot = getCacheRoot();
+  const promptChessConfigPath = process.env.PROMPT_CHESS_CONFIG_PATH
+    ? path.resolve(process.env.PROMPT_CHESS_CONFIG_PATH)
+    : getPromptChessConfigPath();
+
+  console.log('Prompt Chess OpenCode Overlay Setup');
+  console.log('------------------------------------');
+  console.log(`- OS/Arch: ${platform}/${arch}`);
+  console.log(`- Home: ${home}`);
+  console.log(`- Repo: ${repoRoot}`);
+  console.log(`- Config root: ${configRoot}`);
+  console.log(`- Cache root: ${cacheRoot}`);
+  console.log(`- Nix detected: ${isNix ? 'yes' : 'no'}`);
+  console.log('');
+  printToolStatus('node', tools.node, versions.node);
+  printToolStatus('tmux', tools.tmux, versions.tmux);
+  printToolStatus('opencode', tools.opencode, versions.opencode);
+
+  const missing = ['node', 'tmux', 'opencode'].filter((name) => !tools[name]);
+  if (missing.length > 0) {
+    const hints = buildInstallHints({ platform, isNix });
+    console.log('\nMissing tools detected. Suggested install commands:');
+    for (const tool of missing) {
+      console.log(`\n${tool}:`);
+      for (const cmd of hints[tool]) {
+        console.log(`  ${cmd}`);
+      }
+    }
+
+    if (args.check) {
+      process.exit(1);
+    }
+  }
+
+  let rl;
+  if (!args.check && process.stdin.isTTY && !args.yes) {
+    rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    if (missing.length > 0) {
+      const cont = await promptYesNo(rl, 'Continue setup even with missing tools?', false);
+      if (!cont) {
+        rl.close();
+        process.exit(1);
+      }
+    }
+  }
+
+  const scope = args.scope || (args.yes ? 'repo' : (args.check ? 'repo' : (rl ? await chooseScope(rl) : 'repo')));
+
+  const changes = [];
+  changes.push(ensureRepoOpencodeConfig());
+  if (scope === 'global') {
+    changes.push(ensureGlobalOpencodeConfig(configRoot));
+  }
+  changes.push(ensureOverlayConfig(promptChessConfigPath));
+
+  const wrapperPath = path.join(repoRoot, 'bin', 'opencode-with-chess');
+  const wrapperContent = makeWrapperContent({
+    overlayCmd: tools.promptChessOverlay || path.join(repoRoot, 'bin', 'prompt-chess-overlay'),
+    promptChessCmd: tools.promptChess || path.join(repoRoot, 'index.js'),
+    opencodeBin: tools.opencode || 'opencode',
+    promptChessConfigPath
+  });
+
+  console.log('\nPlanned writes:');
+  for (const change of changes) {
+    console.log(`- ${change.path}`);
+  }
+  console.log(`- ${wrapperPath}`);
+
+  if (args.check) {
+    console.log('\nCheck mode complete. No files were modified.');
+    process.exit(0);
+  }
+
+  if (rl) {
+    const apply = await promptYesNo(rl, 'Apply these changes?', true);
+    if (!apply) {
+      rl.close();
+      process.exit(0);
+    }
+  }
+
+  const backups = [];
+  for (const change of changes) {
+    const backup = backupFileIfExists(change.path);
+    if (backup) backups.push(backup);
+    writeJson(change.path, change.value);
+  }
+  const wrapperBackup = backupFileIfExists(wrapperPath);
+  if (wrapperBackup) backups.push(wrapperBackup);
+  writeExecutable(wrapperPath, wrapperContent);
+
+  if (rl) rl.close();
+
+  console.log('\nSetup complete.');
+  console.log(`Run: ${wrapperPath}`);
+  console.log('Validation:');
+  console.log(`- ${wrapperPath} --version`);
+  console.log(`- ${wrapperPath} --help`);
+  console.log('Note: run OpenCode inside tmux for popup-on-top behavior.');
+
+  if (backups.length > 0) {
+    console.log('\nBackups created:');
+    for (const backup of backups) console.log(`- ${backup}`);
+  }
+}
+
+main().catch((error) => {
+  console.error('Setup failed:', error.message);
+  process.exit(1);
+});

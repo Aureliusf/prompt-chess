@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+import path from 'path';
+import fs from 'fs';
+import { spawnSync } from 'child_process';
+import { fileURLToPath } from 'url';
+import { getOverlayCacheDir } from '../tooling/platform-paths.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..');
+const TTL_MS = 1000 * 60 * 60 * 12;
+
+function getOption(args, name, fallback = '') {
+  const i = args.indexOf(name);
+  if (i >= 0 && args[i + 1]) return args[i + 1];
+  return fallback;
+}
+
+function shellEscape(value) {
+  return `'${String(value).replace(/'/g, `'"'"'`)}'`;
+}
+
+function tmux(args, opts = {}) {
+  return spawnSync('tmux', args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+    env: process.env,
+    ...opts
+  });
+}
+
+function hasTmux() {
+  if (!process.env.TMUX) return false;
+  const res = tmux(['-V']);
+  return res.status === 0;
+}
+
+function popupVisible() {
+  const res = tmux(['display-message', '-p', '#{popup_visible}']);
+  return res.status === 0 && res.stdout.trim() === '1';
+}
+
+function safeKey(input) {
+  return input.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 180);
+}
+
+function readState(file) {
+  try {
+    if (!fs.existsSync(file)) return null;
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function writeState(file, state) {
+  fs.writeFileSync(file, JSON.stringify(state, null, 2));
+}
+
+function removeState(file) {
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    // Ignore missing files.
+  }
+}
+
+function stale(state) {
+  if (!state?.openedAt) return true;
+  return Date.now() - state.openedAt > TTL_MS;
+}
+
+function printAndExit(message, code = 0) {
+  process.stdout.write(`${message}\n`);
+  process.exit(code);
+}
+
+const args = process.argv.slice(2);
+const command = args[0] || 'status';
+const cacheDir = getOverlayCacheDir();
+const session = getOption(args, '--session', process.env.OPENCODE_SESSION_ID || 'default');
+const repo = getOption(args, '--repo', process.cwd());
+const key = `${repo}::${session}`;
+const stateFile = path.join(cacheDir, `${safeKey(key)}.json`);
+const existing = readState(stateFile);
+
+if (command === 'status') {
+  if (!hasTmux()) {
+    printAndExit('unavailable');
+  }
+
+  if (popupVisible()) {
+    printAndExit('open');
+  }
+
+  if (existing) {
+    removeState(stateFile);
+  }
+
+  printAndExit('closed');
+}
+
+if (command === 'down') {
+  removeState(stateFile);
+
+  if (!hasTmux()) {
+    printAndExit('noop-no-tmux');
+  }
+
+  const res = tmux(['display-popup', '-C']);
+  if (res.status !== 0) {
+    printAndExit('noop-no-popup');
+  }
+
+  printAndExit('closed');
+}
+
+if (command !== 'up') {
+  printAndExit(`Unknown command: ${command}`, 1);
+}
+
+if (!hasTmux()) {
+  printAndExit('noop-no-tmux');
+}
+
+if (existing && !stale(existing) && popupVisible()) {
+  printAndExit('already-open');
+}
+
+if (existing && stale(existing)) {
+  removeState(stateFile);
+}
+
+const promptChessCmd = process.env.PROMPT_CHESS_CMD || path.join(REPO_ROOT, 'index.js');
+const overlayArgs = process.env.PROMPT_CHESS_OVERLAY_ARGS || '--overlay';
+const shellCmd = `${shellEscape(promptChessCmd)} ${overlayArgs}`;
+
+const res = tmux([
+  'display-popup',
+  '-w',
+  '92%',
+  '-h',
+  '92%',
+  '-x',
+  'C',
+  '-y',
+  'C',
+  '-E',
+  shellCmd
+]);
+
+if (res.status !== 0) {
+  printAndExit(`failed: ${(res.stderr || '').trim() || 'tmux popup command failed'}`, 1);
+}
+
+writeState(stateFile, {
+  key,
+  openedAt: Date.now(),
+  session,
+  repo
+});
+
+printAndExit('opened');

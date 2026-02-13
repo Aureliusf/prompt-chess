@@ -19,17 +19,25 @@ A terminal-based chess game designed to run while you're waiting for AI coding a
 
 ## 📦 Installation
 
-### Global Install (Recommended)
+### Reproducible Setup (Recommended)
 
 ```bash
-# Clone or download this directory
-cd prompt-chess
+# Clone or download this directory, then:
+cd /path/to/prompt-chess
 npm install
-npm link
 
-# Now you can run it from anywhere
-prompt-chess
+# Run interactive setup (writes config + wrapper)
+./bin/setup-opencode-overlay
+
+# Launch OpenCode with overlay wiring
+./bin/opencode-with-chess
 ```
+
+The setup wizard supports:
+
+- `--check` (diagnostics only; no writes)
+- `--yes` (accept defaults)
+- `--scope repo|global` (plugin config scope)
 
 ### Local Run
 
@@ -59,6 +67,9 @@ prompt-chess --opponent human
 
 # All options
 prompt-chess -m blitz -t dark -T 10 -o ai
+
+# Overlay preset (for popup sessions)
+prompt-chess --overlay
 ```
 
 ### Command Line Options
@@ -69,6 +80,7 @@ prompt-chess -m blitz -t dark -T 10 -o ai
 | `--theme` | `-t` | Theme: `dark`, `light`, or `classic` | `dark` |
 | `--time` | `-T` | Blitz time in minutes | `5` |
 | `--opponent` | `-o` | Opponent: `ai` or `human` | `ai` |
+| `--overlay` | - | Overlay preset (`blitz`, `3 min`, AI) | `off` |
 | `--help` | `-h` | Show help | - |
 
 ### Keyboard Controls
@@ -84,9 +96,71 @@ prompt-chess -m blitz -t dark -T 10 -o ai
 
 ## 🎯 Integration with AI Coding Agents
 
-### Crush / OpenCode Integration
+### OpenCode Integration (Ghostty + tmux Popup)
 
-Since Crush is built on the Charm ecosystem and doesn't currently support UI plugins, the best integration approach is to use a **sidecar process** or **shell alias**:
+`prompt-chess` now includes a companion OpenCode plugin package that opens chess in a tmux popup while OpenCode is actively working and closes it when OpenCode goes idle.
+
+Requirements:
+
+- OpenCode running inside `tmux`
+- `tmux` available in `PATH`
+- Node.js 18+
+
+Quick setup:
+
+```bash
+cd /path/to/prompt-chess
+npm install
+./bin/setup-opencode-overlay
+./bin/opencode-with-chess
+```
+
+Manual check mode:
+
+```bash
+./bin/setup-opencode-overlay --check
+```
+
+Path handling:
+
+- Uses `XDG_CONFIG_HOME` / `XDG_CACHE_HOME` when set.
+- Falls back to `~/.config` and `~/.cache` on macOS/Linux.
+- Falls back to temp directories if config/cache roots are not writable.
+- Avoids hardcoded user paths by resolving repo and binaries dynamically.
+
+Optional config file (`~/.config/prompt-chess-opencode/config.json`):
+
+```json
+{
+  "enabledByDefault": true,
+  "repoAllowlist": [],
+  "repoDenylist": []
+}
+```
+
+Rule order:
+
+- If repo matches `repoDenylist`: disabled
+- Else if `repoAllowlist` is non-empty: only allowlisted repos enabled
+- Else `enabledByDefault` applies
+
+If OpenCode is not running in tmux, the plugin exits safely and does not open overlays.
+Implementation notes for setup internals are in `tooling/ABOUT.md`.
+
+### Nix / nix-darwin
+
+This repo includes a minimal `shell.nix` for reproducible development:
+
+```bash
+nix-shell
+./bin/setup-opencode-overlay --check
+```
+
+When Nix is detected, setup guidance prefers Nix-native commands first.
+
+### Crush / Sidecar Integration
+
+If you prefer manual sidecar workflows:
 
 #### Option 1: Shell Function (Recommended)
 
@@ -154,10 +228,15 @@ Games are automatically saved to `~/.prompt-chess/game-state.json` after every m
 
 ```
 prompt-chess/
-├── index.js          # Main game logic (React + Ink)
-├── package.json      # Dependencies and metadata
-├── README.md         # This file
-└── demo.gif          # Demo animation (to be created)
+├── index.js                                  # Main CLI entrypoint
+├── bin/setup-opencode-overlay                # interactive setup wizard
+├── bin/opencode-with-chess                   # OpenCode launcher wrapper
+├── bin/prompt-chess-overlay                  # tmux popup controller
+├── tooling/                                  # setup/path detection utilities
+├── opencode-plugin-prompt-chess-overlay/     # OpenCode plugin package
+├── shell.nix                                 # minimal Nix dev shell
+├── package.json                              # Dependencies and metadata
+└── README.md                                 # This file
 ```
 
 ### Tech Stack

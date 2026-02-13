@@ -1,0 +1,24 @@
+{
+  "name": "opencode-plugin-prompt-chess-overlay",
+  "version": "0.1.0",
+  "description": "Auto-open prompt-chess overlay in tmux while OpenCode sessions are active",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "opencode",
+    "plugin",
+    "tmux",
+    "prompt-chess",
+    "overlay"
+  ],
+  "license": "MIT"
+}

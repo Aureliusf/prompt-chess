@@ -1,0 +1,6 @@
+{
+  "plugin": [
+    "./opencode-plugin-prompt-chess-overlay/src/index.js"
+  ],
+  "$schema": "https://opencode.ai/config.json"
+}

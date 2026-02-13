@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback, createElement } from 'react';
+import React, { useState, useEffect, useCallback, createElement, useRef } from 'react';
 import { Box, Text, useInput, useApp } from 'ink';
 import { Chess } from 'chess.js';
 import { SQUARE_WIDTH, SQUARE_HEIGHT, LARGE_PIECE_ART_MIN_WIDTH, LARGE_PIECE_ART_MIN_HEIGHT, THEMES, PIECES } from '../settings.js';
-import { saveGameState, loadGameState, formatTime, buildPieceArt, getSquare } from '../utils.js';
+import { saveGameState, saveGameStateSync, loadGameState, formatTime, buildPieceArt, getSquare } from '../utils.js';
 import { chooseAIMove } from '../ai.js';
 
 export default function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, opponent = 'ai', onExit }) {
@@ -21,10 +21,17 @@ export default function ChessGame({ mode = 'classic', themeName = 'dark', timeMi
   const [whiteTime, setWhiteTime] = useState(mode === 'blitz' ? timeMinutes * 60 : null);
   const [blackTime, setBlackTime] = useState(mode === 'blitz' ? timeMinutes * 60 : null);
   const [activeTimer, setActiveTimer] = useState('w');
+  const lastMoveRef = useRef(lastMove);
+  const gameOverRef = useRef(gameOver);
 
   const theme = THEMES[themeName] || THEMES.dark;
   const vsAI = opponent === 'ai';
   const aiColor = 'b';
+
+  useEffect(() => {
+    lastMoveRef.current = lastMove;
+    gameOverRef.current = gameOver;
+  }, [lastMove, gameOver]);
 
   useEffect(() => {
     const saved = loadGameState();
@@ -49,6 +56,25 @@ export default function ChessGame({ mode = 'classic', themeName = 'dark', timeMi
       });
     }
   }, [board, lastMove, gameOver]);
+
+  useEffect(() => {
+    const persistOnSignal = () => {
+      if (gameOverRef.current) return;
+      saveGameStateSync({
+        fen: game.fen(),
+        lastMove: lastMoveRef.current,
+        timestamp: Date.now()
+      });
+    };
+
+    process.on('SIGTERM', persistOnSignal);
+    process.on('SIGHUP', persistOnSignal);
+
+    return () => {
+      process.off('SIGTERM', persistOnSignal);
+      process.off('SIGHUP', persistOnSignal);
+    };
+  }, [game]);
 
   useEffect(() => {
     if (mode !== 'blitz' || gameOver) return;

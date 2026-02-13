@@ -19,6 +19,17 @@ export async function saveGameState(state) {
   }
 }
 
+export function saveGameStateSync(state) {
+  try {
+    if (!fs.existsSync(STATE_DIR)) {
+      fs.mkdirSync(STATE_DIR, { recursive: true });
+    }
+    fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+  } catch (e) {
+    console.error('Failed to save game state:', e.message);
+  }
+}
+
 // Load game state
 export function loadGameState() {
   try {
