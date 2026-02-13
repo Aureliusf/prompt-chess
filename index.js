@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import React, { useState, useEffect, useCallback, useRef, createElement } from 'react';
+import React, { useState, useEffect, useCallback, createElement } from 'react';
 import { render, Box, Text, useInput, useApp } from 'ink';
 import { Chess } from 'chess.js';
 import fs from 'fs';
@@ -190,8 +190,6 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, oppo
   const [winner, setWinner] = useState(null);
   const [lastMove, setLastMove] = useState(null);
   const [aiThinking, setAiThinking] = useState(false);
-  const aiTimerRef = useRef(null);
-  const aiRequestIdRef = useRef(0);
   
   // Timer state for blitz mode
   const [whiteTime, setWhiteTime] = useState(mode === 'blitz' ? timeMinutes * 60 : null);
@@ -297,48 +295,26 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, oppo
   }, [game]);
 
   const cancelPendingAI = useCallback(() => {
-    aiRequestIdRef.current += 1;
-    if (aiTimerRef.current) {
-      clearTimeout(aiTimerRef.current);
-      aiTimerRef.current = null;
-    }
     setAiThinking(false);
   }, []);
 
   // AI move (plays Black)
   useEffect(() => {
-    if (!vsAI || gameOver || aiThinking || game.turn() !== aiColor) return;
+    if (!vsAI || gameOver || game.turn() !== aiColor) return;
 
-    const requestId = aiRequestIdRef.current + 1;
-    aiRequestIdRef.current = requestId;
     setAiThinking(true);
-
-    const timer = setTimeout(() => {
-      if (requestId !== aiRequestIdRef.current) return;
-      if (game.turn() !== aiColor || gameOver || !vsAI) {
-        setAiThinking(false);
-        return;
-      }
-
-      const aiMove = chooseAIMove(game);
-      if (!aiMove) {
-        setAiThinking(false);
-        return;
-      }
-
-      const moved = handleMove(aiMove.from, aiMove.to);
-      if (!moved) {
-        setMessage('AI move failed');
-      }
+    const aiMove = chooseAIMove(game);
+    if (!aiMove) {
       setAiThinking(false);
-    }, 350);
+      return;
+    }
 
-    aiTimerRef.current = timer;
-    return () => {
-      clearTimeout(timer);
-      if (aiTimerRef.current === timer) aiTimerRef.current = null;
-    };
-  }, [vsAI, gameOver, aiThinking, aiColor, game, handleMove, board]);
+    const moved = handleMove(aiMove.from, aiMove.to);
+    if (!moved) {
+      setMessage('AI move failed');
+    }
+    setAiThinking(false);
+  }, [vsAI, gameOver, aiColor, game, handleMove, board]);
 
   // Input handling
   useInput((input, key) => {
@@ -482,12 +458,6 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, oppo
       setActiveTimer(game.turn() === 'w' ? 'w' : 'b');
     }
   });
-
-  useEffect(() => {
-    return () => {
-      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
-    };
-  }, []);
 
   // Render the board
   const renderBoard = () => {
