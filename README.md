@@ -9,6 +9,7 @@ A terminal-based chess game designed to run while you're waiting for AI coding a
 ## ✨ Features
 
 - **🎮 Two Game Modes**: Classic (no timer) and Blitz (timed games)
+- **🤖 Built-in AI Opponent**: Play as White against an approximately 1000 Elo engine
 - **🎨 Theme Matching**: Dark, light, and classic themes that match your terminal
 - **💾 Game Persistence**: Games are automatically saved and restored between sessions
 - **⌨️ Keyboard Controls**: Intuitive arrow key navigation
@@ -53,8 +54,11 @@ prompt-chess -m blitz --time 3
 # Light theme
 prompt-chess --theme light
 
+# Two-player local game (disable AI)
+prompt-chess --opponent human
+
 # All options
-prompt-chess -m blitz -t dark -T 10
+prompt-chess -m blitz -t dark -T 10 -o ai
 ```
 
 ### Command Line Options
@@ -64,6 +68,7 @@ prompt-chess -m blitz -t dark -T 10
 | `--mode` | `-m` | Game mode: `classic` or `blitz` | `classic` |
 | `--theme` | `-t` | Theme: `dark`, `light`, or `classic` | `dark` |
 | `--time` | `-T` | Blitz time in minutes | `5` |
+| `--opponent` | `-o` | Opponent: `ai` or `human` | `ai` |
 | `--help` | `-h` | Show help | - |
 
 ### Keyboard Controls
@@ -164,7 +169,7 @@ prompt-chess/
 
 ## 🚀 Future Enhancements
 
-- [ ] AI opponent (Stockfish integration)
+- [ ] Strong AI levels (Stockfish integration)
 - [ ] PGN export/import
 - [ ] Opening book hints
 - [ ] Move history display

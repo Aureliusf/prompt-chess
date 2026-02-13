@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import React, { useState, useEffect, useCallback, createElement } from 'react';
+import React, { useState, useEffect, useCallback, useRef, createElement } from 'react';
 import { render, Box, Text, useInput, useApp } from 'ink';
 import { Chess } from 'chess.js';
 import fs from 'fs';
@@ -28,6 +28,7 @@ const THEMES = {
     possibleMove: chalk.bgRgb(60, 80, 60),
     lastMove: chalk.bgRgb(80, 60, 60),
     cursor: chalk.bgRgb(100, 100, 140),
+    cursorTarget: chalk.bgRgb(0, 130, 170),
     text: chalk.white,
     highlight: chalk.cyan
   },
@@ -40,6 +41,7 @@ const THEMES = {
     possibleMove: chalk.bgRgb(160, 200, 160),
     lastMove: chalk.bgRgb(220, 180, 160),
     cursor: chalk.bgRgb(200, 200, 240),
+    cursorTarget: chalk.bgRgb(60, 180, 210),
     text: chalk.black,
     highlight: chalk.blue
   },
@@ -52,6 +54,7 @@ const THEMES = {
     possibleMove: chalk.bgGreen,
     lastMove: chalk.bgYellow,
     cursor: chalk.bgMagenta,
+    cursorTarget: chalk.bgCyan,
     text: chalk.white,
     highlight: chalk.cyan
   }
@@ -88,8 +91,94 @@ function formatTime(seconds) {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
+const PIECE_VALUES = {
+  p: 100,
+  n: 320,
+  b: 330,
+  r: 500,
+  q: 900,
+  k: 20000
+};
+
+function evaluatePosition(game, includeMobility = false) {
+  const board = game.board();
+  let score = 0;
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const piece = board[row][col];
+      if (!piece) continue;
+      const value = PIECE_VALUES[piece.type] || 0;
+      score += piece.color === 'b' ? value : -value;
+    }
+  }
+
+  if (includeMobility) {
+    const mobility = game.moves().length;
+    score += game.turn() === 'b' ? mobility * 2 : -mobility * 2;
+  }
+  return score;
+}
+
+function minimax(game, depth, alpha, beta, maximizing) {
+  if (depth === 0 || game.isGameOver()) {
+    if (game.isCheckmate()) {
+      return game.turn() === 'b' ? -999999 : 999999;
+    }
+    if (game.isDraw()) return 0;
+    return evaluatePosition(game);
+  }
+
+  const moves = game.moves({ verbose: true });
+  if (maximizing) {
+    let best = -Infinity;
+    for (const move of moves) {
+      game.move(move);
+      const value = minimax(game, depth - 1, alpha, beta, false);
+      game.undo();
+      if (value > best) best = value;
+      if (value > alpha) alpha = value;
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+
+  let best = Infinity;
+  for (const move of moves) {
+    game.move(move);
+    const value = minimax(game, depth - 1, alpha, beta, true);
+    game.undo();
+    if (value < best) best = value;
+    if (value < beta) beta = value;
+    if (beta <= alpha) break;
+  }
+  return best;
+}
+
+function chooseAIMove(game) {
+  const legalMoves = game.moves({ verbose: true });
+  if (legalMoves.length === 0) return null;
+
+  // Add occasional randomness to keep the engine around casual strength.
+  if (Math.random() < 0.18) {
+    return legalMoves[Math.floor(Math.random() * legalMoves.length)];
+  }
+
+  const scored = legalMoves.map(move => {
+    game.move(move);
+    const base = minimax(game, 2, -Infinity, Infinity, false);
+    game.undo();
+    const noise = Math.floor((Math.random() * 101) - 50);
+    return { move, score: base + noise };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const topChoices = scored.slice(0, Math.min(3, scored.length));
+  return topChoices[Math.floor(Math.random() * topChoices.length)].move;
+}
+
 // Chess Game Component
-function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onExit }) {
+function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, opponent = 'ai', onExit }) {
   const { exit } = useApp();
   const [game] = useState(() => new Chess());
   const [board, setBoard] = useState(game.board());
@@ -100,6 +189,9 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
   const [gameOver, setGameOver] = useState(false);
   const [winner, setWinner] = useState(null);
   const [lastMove, setLastMove] = useState(null);
+  const [aiThinking, setAiThinking] = useState(false);
+  const aiTimerRef = useRef(null);
+  const aiRequestIdRef = useRef(0);
   
   // Timer state for blitz mode
   const [whiteTime, setWhiteTime] = useState(mode === 'blitz' ? timeMinutes * 60 : null);
@@ -108,6 +200,8 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
   
   // Theme
   const theme = THEMES[themeName] || THEMES.dark;
+  const vsAI = opponent === 'ai';
+  const aiColor = 'b';
 
   // Load saved game on mount
   useEffect(() => {
@@ -202,13 +296,60 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
     return false;
   }, [game]);
 
+  const cancelPendingAI = useCallback(() => {
+    aiRequestIdRef.current += 1;
+    if (aiTimerRef.current) {
+      clearTimeout(aiTimerRef.current);
+      aiTimerRef.current = null;
+    }
+    setAiThinking(false);
+  }, []);
+
+  // AI move (plays Black)
+  useEffect(() => {
+    if (!vsAI || gameOver || aiThinking || game.turn() !== aiColor) return;
+
+    const requestId = aiRequestIdRef.current + 1;
+    aiRequestIdRef.current = requestId;
+    setAiThinking(true);
+
+    const timer = setTimeout(() => {
+      if (requestId !== aiRequestIdRef.current) return;
+      if (game.turn() !== aiColor || gameOver || !vsAI) {
+        setAiThinking(false);
+        return;
+      }
+
+      const aiMove = chooseAIMove(game);
+      if (!aiMove) {
+        setAiThinking(false);
+        return;
+      }
+
+      const moved = handleMove(aiMove.from, aiMove.to);
+      if (!moved) {
+        setMessage('AI move failed');
+      }
+      setAiThinking(false);
+    }, 350);
+
+    aiTimerRef.current = timer;
+    return () => {
+      clearTimeout(timer);
+      if (aiTimerRef.current === timer) aiTimerRef.current = null;
+    };
+  }, [vsAI, gameOver, aiThinking, aiColor, game, handleMove, board]);
+
   // Input handling
   useInput((input, key) => {
     if (gameOver) {
       if (key.return) {
         // New game
+        cancelPendingAI();
         game.reset();
         setBoard(game.board());
+        setSelected(null);
+        setPossibleMoves([]);
         setGameOver(false);
         setWinner(null);
         setLastMove(null);
@@ -220,6 +361,38 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
       if (key.escape || input === 'q') {
         exit();
         if (onExit) onExit();
+      }
+      return;
+    }
+
+    if (aiThinking || (vsAI && game.turn() === aiColor)) {
+      if (input === 'q') {
+        exit();
+        if (onExit) onExit();
+      }
+      if (input === 'n') {
+        cancelPendingAI();
+        game.reset();
+        setBoard(game.board());
+        setSelected(null);
+        setPossibleMoves([]);
+        setGameOver(false);
+        setWinner(null);
+        setLastMove(null);
+        setMessage('New game');
+        setWhiteTime(mode === 'blitz' ? timeMinutes * 60 : null);
+        setBlackTime(mode === 'blitz' ? timeMinutes * 60 : null);
+        setActiveTimer('w');
+      }
+      if (input === 'u') {
+        cancelPendingAI();
+        game.undo();
+        if (vsAI) game.undo();
+        setBoard(game.board());
+        setSelected(null);
+        setPossibleMoves([]);
+        setMessage(vsAI ? 'Moves undone' : 'Move undone');
+        setActiveTimer(game.turn() === 'w' ? 'w' : 'b');
       }
       return;
     }
@@ -283,8 +456,13 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
 
     // New game
     if (input === 'n') {
+      cancelPendingAI();
       game.reset();
       setBoard(game.board());
+      setSelected(null);
+      setPossibleMoves([]);
+      setGameOver(false);
+      setWinner(null);
       setLastMove(null);
       setMessage('New game');
       setWhiteTime(mode === 'blitz' ? timeMinutes * 60 : null);
@@ -294,19 +472,29 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
 
     // Undo
     if (input === 'u') {
+      cancelPendingAI();
       game.undo();
+      if (vsAI) game.undo();
       setBoard(game.board());
-      setMessage('Move undone');
+      setSelected(null);
+      setPossibleMoves([]);
+      setMessage(vsAI ? 'Moves undone' : 'Move undone');
       setActiveTimer(game.turn() === 'w' ? 'w' : 'b');
     }
   });
+
+  useEffect(() => {
+    return () => {
+      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+    };
+  }, []);
 
   // Render the board
   const renderBoard = () => {
     const rows = [];
     
     for (let row = 0; row < 8; row++) {
-      const rowSquares = [];
+      let rowSquares = '';
       for (let col = 0; col < 8; col++) {
         const square = getSquare(row, col);
         const piece = board[row][col];
@@ -320,25 +508,17 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
         if (isSelected) bgStyle = theme.selected;
         else if (isPossibleMove) bgStyle = theme.possibleMove;
         else if (isLastMove) bgStyle = theme.lastMove;
-        else if (isCursor) bgStyle = theme.cursor;
+        if (isCursor) bgStyle = selected ? theme.cursorTarget : theme.cursor;
         
+        // Keep every square at a fixed 3-character width.
+        // This avoids board drift from per-cell layout differences in Ink.
         const pieceChar = piece ? PIECES[piece.color][piece.type] : ' ';
-        const display = bgStyle(` ${pieceChar} `);
-        
-        rowSquares.push(
-          createElement(Text, { key: square }, display)
-        );
-        // Add spacing between squares
-        if (col < 7) {
-          rowSquares.push(
-            createElement(Text, { key: `${square}-gap` }, ' ')
-          );
-        }
+        rowSquares += bgStyle(` ${pieceChar} `);
       }
       rows.push(
         createElement(Box, { key: row, flexDirection: 'row' },
           createElement(Text, { width: 3 }, theme.text(`${8 - row} `)),
-          ...rowSquares
+          createElement(Text, null, rowSquares)
         )
       );
     }
@@ -383,6 +563,8 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
       createElement(Text, { bold: true, color: game.turn() === 'w' ? 'white' : 'gray' },
         game.turn() === 'w' ? 'White' : 'Black'
       ),
+      vsAI && createElement(Text, { color: 'cyan' }, ' (You vs AI)'),
+      aiThinking && createElement(Text, { color: 'yellow' }, ' - AI thinking...'),
       game.isCheck() && createElement(Text, { color: 'red' }, ' - CHECK!')
     )
   );
@@ -393,10 +575,9 @@ function ChessGame({ mode = 'classic', themeName = 'dark', timeMinutes = 5, onEx
       ...renderBoard(),
       createElement(Box, { flexDirection: 'row' },
         createElement(Text, null, theme.text('  ')),
-        ...['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((f, idx) => [
-          createElement(Text, { key: f }, theme.text(` ${f} `)),
-          idx < 7 ? createElement(Text, { key: `${f}-gap` }, ' ') : null
-        ]).flat().filter(Boolean)
+        ...['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((f) =>
+          createElement(Text, { key: f }, theme.text(` ${f} `))
+        )
       )
     )
   );
@@ -436,6 +617,7 @@ const args = process.argv.slice(2);
 let mode = 'classic';
 let theme = 'dark';
 let timeMinutes = 5;
+let opponent = 'ai';
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--mode' || args[i] === '-m') {
@@ -460,6 +642,7 @@ Options:
   -m, --mode <classic|blitz>   Game mode (default: classic)
   -t, --theme <dark|light|classic>  Theme (default: dark)
   -T, --time <minutes>         Blitz time in minutes (default: 5)
+  -o, --opponent <ai|human>    Opponent type (default: ai)
   -h, --help                   Show this help
 
 Controls:
@@ -472,12 +655,18 @@ Controls:
 
 Examples:
   prompt-chess                    # Classic mode, dark theme
+  prompt-chess -o ai              # Play as White vs ~1000 Elo AI
+  prompt-chess -o human           # Two-player local game
   prompt-chess -m blitz -T 3      # 3-minute blitz
   prompt-chess -t light           # Light theme
     `);
     process.exit(0);
   }
+  if (args[i] === '--opponent' || args[i] === '-o') {
+    opponent = args[i + 1];
+    i++;
+  }
 }
 
 // Render the app
-render(createElement(ChessGame, { mode, themeName: theme, timeMinutes }));
+render(createElement(ChessGame, { mode, themeName: theme, timeMinutes, opponent }));
