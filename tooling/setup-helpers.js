@@ -43,9 +43,9 @@ export function buildInstallHints({ platform, isNix }) {
     toolchains.node.push('nix profile install nixpkgs#nodejs');
     toolchains.tmux.push('nix profile install nixpkgs#tmux');
     toolchains.opencode.push('nix profile install nixpkgs#opencode');
-    toolchains.node.push('nix-shell -p nodejs --run "node --version"');
-    toolchains.tmux.push('nix-shell -p tmux --run "tmux -V"');
-    toolchains.opencode.push('nix-shell -p opencode --run "opencode --version"');
+    toolchains.node.push('nix-shell # uses shell.nix (node, tmux, opencode, prompt-chess plugin)');
+    toolchains.tmux.push('nix-shell # uses shell.nix (node, tmux, opencode, prompt-chess plugin)');
+    toolchains.opencode.push('nix-shell # uses shell.nix (node, tmux, opencode, prompt-chess plugin)');
   }
 
   if (platform === 'darwin') {
