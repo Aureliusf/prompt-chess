@@ -4,7 +4,7 @@
 
 A terminal-based chess game designed to run while you're waiting for AI coding agents (like OpenCode/Crush, Claude Code, etc.) to process your prompts. Turn dead wait time into productive chess practice!
 
-https://github.com/user-attachments/assets/80fe6c4a-7497-470e-be31-dbde75e30c02
+https://github.com/user-attachments/assets/9ac75040-0c52-4273-a3aa-33af323eb359
 
 ## ✨ Features
 
