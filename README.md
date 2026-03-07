@@ -4,7 +4,9 @@
 
 A terminal-based chess game designed to run while you're waiting for AI coding agents (like OpenCode/Crush, Claude Code, etc.) to process your prompts. Turn dead wait time into productive chess practice!
 
-![Prompt Chess Demo](demo.gif)
+<video src="chess-demo-1080p.mp4" autoplay loop muted playsinline>
+  <img src="chess-demo-1080p.gif" alt="Prompt Chess Demo">
+</video>
 
 ## ✨ Features
 
